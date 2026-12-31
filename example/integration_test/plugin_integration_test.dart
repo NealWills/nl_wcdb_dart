@@ -81,7 +81,16 @@ void main() {
     await db.close();
 
     db = await NlWcdb.open(path, cipherKey: 'wrong-key');
-    await expectLater(db.query('SELECT * FROM t'), throwsA(anything));
+    await expectLater(
+      db.query('SELECT * FROM t'),
+      throwsA(
+        isA<PlatformException>().having(
+          (PlatformException e) => e.message,
+          'message',
+          isNotEmpty,
+        ),
+      ),
+    );
     await db.close();
     dir.deleteSync(recursive: true);
   });
