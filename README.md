@@ -3,7 +3,7 @@
 # NL_TOOL_FOR_WCDB_DART
 
 [![Tests](https://github.com/NealWills/nl_wcdb_dart/actions/workflows/tests.yml/badge.svg)](https://github.com/NealWills/nl_wcdb_dart/actions/workflows/tests.yml)
-[![Version](https://img.shields.io/badge/version-0.6.1-blue?logo=semver&logoColor=white)](pubspec.yaml)
+[![Version](https://img.shields.io/badge/version-0.6.2-blue?logo=semver&logoColor=white)](pubspec.yaml)
 [![License](https://img.shields.io/badge/license-BSD--3--Clause-blue?logo=opensourceinitiative&logoColor=white)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-iOS%2015%2B%20%7C%20Android-blue?logo=flutter&logoColor=white)](#platform-requirements)
 [![Dart](https://img.shields.io/badge/Dart-%5E3.14-0175C2?logo=dart&logoColor=white)](pubspec.yaml)

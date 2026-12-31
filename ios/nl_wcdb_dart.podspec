@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'nl_wcdb_dart'
-  s.version          = '0.6.1'
+  s.version          = '0.6.2'
   s.summary          = 'Flutter plugin wrapping Tencent WCDB (iOS + Android).'
   s.description      = <<-DESC
 SQL-level API, encryption, transactions, Dart-side WINQ subset and ORM,
