@@ -1,0 +1,23 @@
+{
+  "pins" : [
+    {
+      "identity" : "sqlcipher",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tencent/sqlcipher",
+      "state" : {
+        "revision" : "9fcfcc240fb04c59e2c7f8c98e880a268687efe2",
+        "version" : "1.4.9"
+      }
+    },
+    {
+      "identity" : "wcdb",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Tencent/wcdb",
+      "state" : {
+        "revision" : "0572b306a3bb9c8a57ff908ca56702d44b10494a",
+        "version" : "2.1.17"
+      }
+    }
+  ],
+  "version" : 2
+}
