@@ -25,7 +25,7 @@ void main() {
   });
 
   Future<NlWcdbDatabase> openTestDatabase() {
-    reply = (MethodCall call) => 7;
+    reply = (MethodCall call) => call.method == 'open' ? 7 : null;
     return NlWcdb.open('/tmp/nl_wcdb_test.db');
   }
 
@@ -162,7 +162,10 @@ void main() {
 
       expect(result, 99);
       expect(
-        log.map((MethodCall call) => call.arguments['sql']).toList(),
+        log
+            .where((MethodCall call) => call.method == 'execute')
+            .map((MethodCall call) => call.arguments['sql'])
+            .toList(),
         <String>['BEGIN', 'INSERT INTO t VALUES (1)', 'COMMIT'],
       );
     });
@@ -180,7 +183,10 @@ void main() {
       );
 
       expect(
-        log.map((MethodCall call) => call.arguments['sql']).toList(),
+        log
+            .where((MethodCall call) => call.method == 'execute')
+            .map((MethodCall call) => call.arguments['sql'])
+            .toList(),
         <String>['BEGIN', 'INSERT INTO t VALUES (1)', 'ROLLBACK'],
       );
     });
