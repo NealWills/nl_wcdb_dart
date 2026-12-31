@@ -1,3 +1,17 @@
+## 0.6.2
+
+* iOS: statement errors are read before reset, and reset/clearBindings run via
+  `defer` on every path (guarded by a prepared check, since WCDB asserts
+  isPrepared in reset/clearBindings). Fixes lost error messages and dirty
+  shared-statement state after failed prepare/step.
+* Dart: the null primary key guard caches schema per table (invalidated on
+  CREATE/ALTER/DROP) and maps numbered `?NNN` placeholders.
+* Dart: a failing ROLLBACK no longer masks the original transaction error;
+  nested transactions documented as unsupported.
+* iOS podspec metadata filled in (summary, description, homepage, author).
+* Tests: guard cache/numbered-placeholder and rollback-masking regression
+  cases; wrong-key query error asserted to carry a non-empty message.
+
 ## 0.6.1
 
 * Behavior change: INSERT/REPLACE statements binding NULL into a primary key
