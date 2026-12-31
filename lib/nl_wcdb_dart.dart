@@ -32,6 +32,10 @@ class NlWcdbDatabase {
   NlWcdbDatabase._(this._id);
 
   final int _id;
+  final Map<String, List<Map<String, Object?>>> _schemaCache =
+      <String, List<Map<String, Object?>>>{};
+
+  static final RegExp _ddl = RegExp(r'^\s*(CREATE|ALTER|DROP)\b', caseSensitive: false);
 
   /// Executes [sql] with optional positional [arguments].
   ///
@@ -40,7 +44,10 @@ class NlWcdbDatabase {
   /// rejected before reaching the native side with a [PlatformException] of
   /// code `null_primary_key` naming the table, column and row.
   Future<void> execute(String sql, [List<Object?> arguments = const []]) async {
-    await NlWcdbInsertGuard.checkNullPrimaryKey(query, sql, arguments);
+    if (_ddl.hasMatch(sql)) {
+      _schemaCache.clear();
+    }
+    await NlWcdbInsertGuard.checkNullPrimaryKey(query, sql, arguments, _schemaCache);
     return NlWcdb._channel.invokeMethod<void>('execute', <String, Object?>{
       'id': _id,
       'sql': sql,
@@ -73,7 +80,8 @@ class NlWcdbDatabase {
   /// Runs [action] inside a BEGIN/COMMIT transaction.
   ///
   /// On error the transaction is rolled back and the original error is
-  /// rethrown.
+  /// rethrown, even if the rollback itself fails. Nested transactions are not
+  /// supported.
   Future<T> runInTransaction<T>(Future<T> Function() action) async {
     await execute('BEGIN');
     try {
@@ -81,7 +89,11 @@ class NlWcdbDatabase {
       await execute('COMMIT');
       return result;
     } catch (_) {
-      await execute('ROLLBACK');
+      try {
+        await execute('ROLLBACK');
+      } catch (_) {
+        // A failed rollback must not mask the original action error.
+      }
       rethrow;
     }
   }

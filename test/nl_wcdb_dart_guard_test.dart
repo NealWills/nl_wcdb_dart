@@ -144,5 +144,35 @@ void main() {
         nullPkFailure,
       );
     });
+
+    test('caches schema per table across inserts', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      log.clear();
+      await db.execute('INSERT INTO demo VALUES (?, ?)', <Object?>[1, 'a']);
+      await db.execute('INSERT INTO demo VALUES (?, ?)', <Object?>[2, 'b']);
+      expect(log.where((MethodCall call) => call.method == 'query').length, 1);
+    });
+
+    test('invalidates schema cache on DDL', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      log.clear();
+      await db.execute('INSERT INTO demo VALUES (?, ?)', <Object?>[1, 'a']);
+      await db.execute('ALTER TABLE demo ADD COLUMN extra TEXT');
+      await db.execute('INSERT INTO demo VALUES (?, ?)', <Object?>[2, 'b']);
+      expect(log.where((MethodCall call) => call.method == 'query').length, 2);
+    });
+
+    test('rejects null pk bound through a numbered placeholder', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      await expectLater(
+        db.execute('INSERT INTO demo VALUES (?1, ?2)', <Object?>[null, 'x']),
+        nullPkFailure,
+      );
+    });
+
+    test('allows numbered placeholders with non-null pk', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      await db.execute('INSERT INTO demo VALUES (?1, ?2)', <Object?>[1, 'x']);
+    });
   });
 }

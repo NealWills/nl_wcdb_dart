@@ -190,6 +190,23 @@ void main() {
         <String>['BEGIN', 'INSERT INTO t VALUES (1)', 'ROLLBACK'],
       );
     });
+
+    test('keeps the original error when rollback fails', () async {
+      final NlWcdbDatabase db = await openTestDatabase();
+      reply = (MethodCall call) {
+        if (call.method == 'open') {
+          return 7;
+        }
+        if (call.method == 'execute' && call.arguments['sql'] == 'ROLLBACK') {
+          throw PlatformException(code: 'wcdb_error', message: 'rollback failed');
+        }
+        return null;
+      };
+      await expectLater(
+        db.runInTransaction<void>(() async => throw StateError('action failed')),
+        throwsA(isA<StateError>()),
+      );
+    });
   });
 
   group('repair and backup', () {

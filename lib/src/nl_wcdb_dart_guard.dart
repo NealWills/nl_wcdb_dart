@@ -5,17 +5,21 @@ import 'package:flutter/services.dart';
 /// SQLite silently auto-assigns a rowid for a NULL INTEGER PRIMARY KEY, which
 /// hides caller mistakes; this guard surfaces them as a PlatformException with
 /// code `null_primary_key` before the statement reaches the native side.
+/// Both positional `?` and numbered `?NNN` placeholders are mapped; schema
+/// lookups are cached per table by the caller and invalidated on DDL.
 class NlWcdbInsertGuard {
   NlWcdbInsertGuard._();
 
   static final RegExp _head = RegExp(r'^\s*(INSERT|REPLACE)\b', caseSensitive: false);
   static final RegExp _into = RegExp(r'\bINTO\s+', caseSensitive: false);
   static final RegExp _values = RegExp(r'\bVALUES\s*', caseSensitive: false);
+  static final RegExp _numbered = RegExp(r'^\?(\d+)$');
 
   static Future<void> checkNullPrimaryKey(
     Future<List<Map<String, Object?>>> Function(String sql) query,
     String sql,
     List<Object?> arguments,
+    Map<String, List<Map<String, Object?>>> schemaCache,
   ) async {
     final RegExpMatch? head = _head.firstMatch(sql);
     if (head == null) {
@@ -50,7 +54,9 @@ class NlWcdbInsertGuard {
     if (rows.isEmpty) {
       return;
     }
-    final List<Map<String, Object?>> schema = await query('PRAGMA table_info($table)');
+    final List<Map<String, Object?>> schema =
+        schemaCache[table] ?? await query('PRAGMA table_info($table)');
+    schemaCache[table] = schema;
     final List<Map<String, Object?>> primaryKeys = schema
         .where((Map<String, Object?> row) => (row['pk'] as int? ?? 0) > 0)
         .toList()
@@ -74,13 +80,18 @@ class NlWcdbInsertGuard {
           continue;
         }
         final String token = tokens[position].trim();
-        if (token == '?') {
-          final int argumentIndex = priorPlaceholders +
-              tokens
-                  .sublist(0, position)
-                  .where((String t) => t.trim() == '?')
-                  .length;
-          if (argumentIndex < arguments.length && arguments[argumentIndex] == null) {
+        final RegExpMatch? numbered = _numbered.firstMatch(token);
+        if (token == '?' || numbered != null) {
+          final int argumentIndex = numbered != null
+              ? int.parse(numbered.group(1)!) - 1
+              : priorPlaceholders +
+                  tokens
+                      .sublist(0, position)
+                      .where((String t) => t.trim() == '?')
+                      .length;
+          if (argumentIndex >= 0 &&
+              argumentIndex < arguments.length &&
+              arguments[argumentIndex] == null) {
             throw _failure(table, pkName, rowIndex);
           }
         } else if (token.toUpperCase() == 'NULL') {
