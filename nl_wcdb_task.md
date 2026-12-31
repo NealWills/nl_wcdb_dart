@@ -170,12 +170,12 @@ before implementation (do not finalize unilaterally).
        nl_wcdb_dart later). Pigeon scaffolding
        removed; plain MethodChannel per this doc. Use --no-pub + separate pub get if
        create stalls on network.
-2. [x] Dart API layer: files with `nl_` snake_case prefix (user convention),
+2. [x] Dart API layer: files with `nl_wcdb_dart_` snake_case prefix (user convention),
        implement the core API above; async everywhere. Then PROPOSE ORM + WINQ
        (common subset) API shapes for user review; implement Dart-side ORM mapping
        and WINQ builder after approval.
        DONE 2026-12-31: core in lib/nl_wcdb_dart.dart; proposal approved by user;
-       WINQ in lib/src/nl_winq.dart, ORM in lib/src/nl_orm.dart (NlWcdbColumn/Type
+       WINQ in lib/src/nl_wcdb_dart_winq.dart, ORM in lib/src/nl_wcdb_dart_orm.dart (NlWcdbColumn/Type
        are typedefs of the WINQ ones), extension methods run builders on the db.
 3. [x] iOS implementation: hand-write `ios/nl_wcdb_dart/Package.swift` (product `nl-wcdb-dart`,
        target `nl_wcdb_dart`, `.iOS(.v15)`, dependency Tencent/wcdb `from: "2.1.16"` product
@@ -193,7 +193,7 @@ before implementation (do not finalize unilaterally).
        argument passing, PlatformException propagation, transaction COMMIT on success and
        ROLLBACK on error; ORM mapping round trips; WINQ-generated SQL + bind args;
        repair/backup channel calls and "unsupported" error surfacing.
-       DONE 2026-12-31: 37 tests (nl_wcdb_test / nl_winq_test / nl_orm_test).
+       DONE 2026-12-31: 37 tests (nl_wcdb_dart_test / nl_wcdb_dart_winq_test / nl_wcdb_dart_orm_test).
 6. [x] Static verification: `flutter analyze` clean (plugin + example); `flutter test` green.
        DONE 2026-12-31 incl. ORM/WINQ; re-run after any further change.
 7. [x] Native verification (ONLY with explicit user approval to build/run): example app on an

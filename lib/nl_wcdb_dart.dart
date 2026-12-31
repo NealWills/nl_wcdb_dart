@@ -1,9 +1,9 @@
 import 'package:flutter/services.dart';
 
-export 'src/nl_orm.dart';
-export 'src/nl_winq.dart';
+export 'src/nl_wcdb_dart_orm.dart';
+export 'src/nl_wcdb_dart_winq.dart';
 
-/// Entry point of the nl_wcdb plugin.
+/// Entry point of the nl_wcdb_dart plugin.
 class NlWcdb {
   NlWcdb._();
 
