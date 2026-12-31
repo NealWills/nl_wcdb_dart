@@ -1,1 +1,1 @@
-rootProject.name = "nl_wcdb"
+rootProject.name = "nl_wcdb_dart"

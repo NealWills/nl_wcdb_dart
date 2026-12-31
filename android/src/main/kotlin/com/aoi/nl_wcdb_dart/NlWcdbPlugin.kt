@@ -1,4 +1,4 @@
-package com.aoi.nl_wcdb
+package com.aoi.nl_wcdb_dart
 
 import android.database.Cursor
 import android.os.Handler

@@ -1,4 +1,4 @@
-# Task: nl_wcdb — Flutter plugin wrapping Tencent WCDB (iOS + Android)
+# Task: nl_wcdb_dart — Flutter plugin wrapping Tencent WCDB (iOS + Android)
 
 ## Background & Goal
 
@@ -9,6 +9,8 @@
 - Decision (user, 2026-12-31): build the wrapper as a Flutter plugin in a SEPARATE repo,
   consumed via git/path dependency; not published to pub.dev.
 - iOS dependency pin: Tencent/wcdb SPM `from: "2.1.16"`, product `WCDBSwift`.
+- Rename (user, 2026-12-31): package name is `nl_wcdb_dart` (matches the repo name);
+  class names (NlWcdb*) and the MethodChannel name (`nl_wcdb`) stay as API brand.
 - Correction (user, 2026-12-31): CocoaPods trunk no longer accepts new libraries,
   so the iOS dependency MUST go through Swift Package Manager, not CocoaPods.
 
@@ -38,10 +40,10 @@ NOT CocoaPods (trunk closed to new libraries; user decision 2026-12-31).
 
 Flutter SPM plugin mechanics (verified in Flutter 3.50.1 flutter_tools sources):
 - Local Flutter 3.50.1 / Dart 3.14.0; `enable-swift-package-manager` defaults to ON.
-- The plugin template generates ONLY a podspec. Hand-write `ios/nl_wcdb/Package.swift`;
+- The plugin template generates ONLY a podspec. Hand-write `ios/nl_wcdb_dart/Package.swift`;
   flutter_tools picks it up at `ios/<plugin_name>/Package.swift` (plugins.dart).
-- The library product MUST be named `nl-wcdb` (hyphens; flutter_tools derives the
-  product name via `plugin.name.replaceAll('_', '-')`), target name `nl_wcdb`.
+- The library product MUST be named `nl-wcdb-dart` (hyphens; flutter_tools derives the
+  product name via `plugin.name.replaceAll('_', '-')`), target name `nl_wcdb_dart`.
 - Keep the generated podspec WITHOUT the WCDB dependency; WCDB is SPM-only.
   Document: consuming apps need Flutter SPM support enabled (on by default).
 - WCDB's Package.swift declares `.iOS(.v15)` → plugin deployment target must be
@@ -160,22 +162,23 @@ before implementation (do not finalize unilaterally).
 ## Task List
 
 1. [x] Scaffold: `flutter create --template=plugin --platforms=ios,android --org com.aoi
-       --project-name nl_wcdb .` in the plugin repo. If the command hangs, export
+       --project-name nl_wcdb_dart .` in the plugin repo. If the command hangs, export
        https_proxy/http_proxy=http://127.0.0.1:7897 and retry (verified fix).
        Keep the generated example app for native verification.
        DONE 2026-12-31. Notes: Flutter 3.50.1 template defaults to Pigeon and already
-       generates ios/nl_wcdb/Package.swift (product nl-wcdb, iOS 15). Pigeon scaffolding
+       generates ios/nl_wcdb/Package.swift (product nl-wcdb, iOS 15; paths renamed to
+       nl_wcdb_dart later). Pigeon scaffolding
        removed; plain MethodChannel per this doc. Use --no-pub + separate pub get if
        create stalls on network.
 2. [x] Dart API layer: files with `nl_` snake_case prefix (user convention),
        implement the core API above; async everywhere. Then PROPOSE ORM + WINQ
        (common subset) API shapes for user review; implement Dart-side ORM mapping
        and WINQ builder after approval.
-       DONE 2026-12-31: core in lib/nl_wcdb.dart; proposal approved by user;
+       DONE 2026-12-31: core in lib/nl_wcdb_dart.dart; proposal approved by user;
        WINQ in lib/src/nl_winq.dart, ORM in lib/src/nl_orm.dart (NlWcdbColumn/Type
        are typedefs of the WINQ ones), extension methods run builders on the db.
-3. [x] iOS implementation: hand-write `ios/nl_wcdb/Package.swift` (product `nl-wcdb`,
-       target `nl_wcdb`, `.iOS(.v15)`, dependency Tencent/wcdb `from: "2.1.16"` product
+3. [x] iOS implementation: hand-write `ios/nl_wcdb_dart/Package.swift` (product `nl-wcdb-dart`,
+       target `nl_wcdb_dart`, `.iOS(.v15)`, dependency Tencent/wcdb `from: "2.1.16"` product
        `WCDBSwift`); leave podspec without WCDB. Swift plugin per the verified recipe
        (serial queue, setCipher before first use, `import WCDB_Private`,
        C-bridge prepare/bind/step/columns, error mapping, close). Verify WCDBSwift

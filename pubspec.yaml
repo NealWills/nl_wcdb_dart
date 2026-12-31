@@ -1,4 +1,4 @@
-name: nl_wcdb
+name: nl_wcdb_dart
 description: "Flutter plugin wrapping Tencent WCDB (iOS + Android): SQL-level API, encryption, transactions, ORM, WINQ, repair and backup."
 version: 0.6.0
 repository: https://github.com/NealWills/nl_wcdb_dart
@@ -41,7 +41,7 @@ flutter:
   plugin:
     platforms:
       android:
-        package: com.aoi.nl_wcdb
+        package: com.aoi.nl_wcdb_dart
         pluginClass: NlWcdbPlugin
       ios:
         pluginClass: NlWcdbPlugin

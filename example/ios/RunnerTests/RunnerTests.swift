@@ -1,7 +1,7 @@
 import Flutter
 import Testing
 
-@testable import nl_wcdb
+@testable import nl_wcdb_dart
 
 struct RunnerTests {
 

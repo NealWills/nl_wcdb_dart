@@ -191,7 +191,7 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.0"
-  nl_wcdb:
+  nl_wcdb_dart:
     dependency: "direct main"
     description:
       path: ".."

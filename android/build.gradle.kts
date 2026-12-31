@@ -1,4 +1,4 @@
-group = "com.aoi.nl_wcdb"
+group = "com.aoi.nl_wcdb_dart"
 version = "0.6.0"
 
 buildscript {
@@ -26,7 +26,7 @@ plugins {
 }
 
 android {
-    namespace = "com.aoi.nl_wcdb"
+    namespace = "com.aoi.nl_wcdb_dart"
 
     compileSdk = 36
 

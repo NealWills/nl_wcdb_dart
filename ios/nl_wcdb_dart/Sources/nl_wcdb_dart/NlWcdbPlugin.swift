@@ -7,7 +7,7 @@ public class NlWcdbPlugin: NSObject, FlutterPlugin {
     let message: String
   }
 
-  private let queue = DispatchQueue(label: "com.aoi.nl_wcdb")
+  private let queue = DispatchQueue(label: "com.aoi.nl_wcdb_dart")
   private var databases: [Int: Database] = [:]
   private var nextId = 1
 

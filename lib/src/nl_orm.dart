@@ -1,4 +1,4 @@
-import '../nl_wcdb.dart';
+import '../nl_wcdb_dart.dart';
 
 /// ORM column definition; same shape as the WINQ column definition.
 typedef NlWcdbColumn = NlWinqColumn;

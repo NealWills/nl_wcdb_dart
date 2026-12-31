@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:nl_wcdb/nl_wcdb.dart';
+import 'package:nl_wcdb_dart/nl_wcdb_dart.dart';
 
 void main() {
   runApp(const MyApp());
@@ -150,7 +150,7 @@ class _MyAppState extends State<MyApp> {
     ];
     return MaterialApp(
       home: Scaffold(
-        appBar: AppBar(title: const Text('nl_wcdb example')),
+        appBar: AppBar(title: const Text('nl_wcdb_dart example')),
         body: Column(
           children: <Widget>[
             Wrap(

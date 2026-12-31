@@ -1,5 +1,5 @@
-name: nl_wcdb_example
-description: "Demonstrates how to use the nl_wcdb plugin."
+name: nl_wcdb_dart_example
+description: "Demonstrates how to use the nl_wcdb_dart plugin."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -18,9 +18,9 @@ dependencies:
     sdk: flutter
   material_ui: ^1.1.0
 
-  nl_wcdb:
+  nl_wcdb_dart:
     # When depending on this package from a real application you should use:
-    #   nl_wcdb: ^x.y.z
+    #   nl_wcdb_dart: ^x.y.z
     # See https://dart.dev/tools/pub/dependencies#version-constraints
     # The example app is bundled with the plugin so we use a path dependency on
     # the parent directory to use the current plugin's version.

@@ -4,12 +4,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "nl_wcdb",
+    name: "nl_wcdb_dart",
     platforms: [
         .iOS("15.0")
     ],
     products: [
-        .library(name: "nl-wcdb", targets: ["nl_wcdb"])
+        .library(name: "nl-wcdb-dart", targets: ["nl_wcdb_dart"])
     ],
     dependencies: [
         .package(name: "FlutterFramework", path: "../FlutterFramework"),
@@ -17,7 +17,7 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "nl_wcdb",
+            name: "nl_wcdb_dart",
             dependencies: [
                 .product(name: "FlutterFramework", package: "FlutterFramework"),
                 .product(name: "WCDBSwift", package: "wcdb")

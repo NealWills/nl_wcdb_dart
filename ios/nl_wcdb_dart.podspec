@@ -3,7 +3,7 @@
 # Run `pod lib lint nl_wcdb.podspec` to validate before publishing.
 #
 Pod::Spec.new do |s|
-  s.name             = 'nl_wcdb'
+  s.name             = 'nl_wcdb_dart'
   s.version          = '0.6.0'
   s.summary          = 'A new Flutter plugin project.'
   s.description      = <<-DESC
@@ -13,7 +13,7 @@ A new Flutter plugin project.
   s.license          = { :file => '../LICENSE' }
   s.author           = { 'Your Company' => 'email@example.com' }
   s.source           = { :path => '.' }
-  s.source_files = 'nl_wcdb/Sources/nl_wcdb/**/*'
+  s.source_files = 'nl_wcdb_dart/Sources/nl_wcdb_dart/**/*'
   s.dependency 'Flutter'
   s.platform = :ios, '15.0'
 
@@ -25,5 +25,5 @@ A new Flutter plugin project.
   # required reason APIs, update the PrivacyInfo.xcprivacy file to describe your
   # plugin's privacy impact, and then uncomment this line. For more information,
   # see https://developer.apple.com/documentation/bundleresources/privacy_manifest_files
-  # s.resource_bundles = {'nl_wcdb_privacy' => ['nl_wcdb/Sources/nl_wcdb/PrivacyInfo.xcprivacy']}
+  # s.resource_bundles = {'nl_wcdb_dart_privacy' => ['nl_wcdb_dart/Sources/nl_wcdb_dart/PrivacyInfo.xcprivacy']}
 end

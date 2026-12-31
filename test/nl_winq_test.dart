@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nl_wcdb/nl_wcdb.dart';
+import 'package:nl_wcdb_dart/nl_wcdb_dart.dart';
 
 void main() {
   group('NlWinqSelect', () {

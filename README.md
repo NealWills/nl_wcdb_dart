@@ -1,6 +1,6 @@
 ![NL ToolFor WCDB_Dart](NLToolForWcdbDart@1x.png)
 
-# nl_wcdb
+# NL_TOOL_FOR_WCDB_DART
 
 [![Platform](https://img.shields.io/badge/platform-iOS%2015%2B%20%7C%20Android-blue)](#platform-requirements)
 [![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
@@ -44,7 +44,7 @@ there at runtime throws `MissingPluginException`.
 
 ```yaml
 dependencies:
-  nl_wcdb:
+  nl_wcdb_dart:
     git:
       url: https://github.com/NealWills/nl_wcdb_dart.git
     # or: path: ../nl_wcdb_dart
@@ -54,7 +54,7 @@ dependencies:
 
 ```dart
 import 'dart:typed_data';
-import 'package:nl_wcdb/nl_wcdb.dart';
+import 'package:nl_wcdb_dart/nl_wcdb_dart.dart';
 
 final db = await NlWcdb.open('/path/to/app.db');
 // Encrypted:

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import '../nl_wcdb.dart';
+import '../nl_wcdb_dart.dart';
 
 /// Column value types supported by WINQ table definitions.
 enum NlWinqType { integer, real, text, blob }
