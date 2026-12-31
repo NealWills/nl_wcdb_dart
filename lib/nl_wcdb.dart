@@ -1,0 +1,113 @@
+import 'package:flutter/services.dart';
+
+export 'src/nl_orm.dart';
+export 'src/nl_winq.dart';
+
+/// Entry point of the nl_wcdb plugin.
+class NlWcdb {
+  NlWcdb._();
+
+  static const MethodChannel _channel = MethodChannel('nl_wcdb');
+
+  /// Opens (or creates) the database at [path].
+  ///
+  /// When [cipherKey] is non-null the database is encrypted with it. The same
+  /// key must be supplied on every subsequent open of an encrypted database.
+  static Future<NlWcdbDatabase> open(String path, {String? cipherKey}) async {
+    final int? id = await _channel.invokeMethod<int>('open', <String, Object?>{
+      'path': path,
+      'cipherKey': cipherKey,
+    });
+    return NlWcdbDatabase._(id!);
+  }
+}
+
+/// An open WCDB database.
+///
+/// All operations run on one dedicated serial thread on the native side, so
+/// concurrent calls from Dart are safe.
+class NlWcdbDatabase {
+  NlWcdbDatabase._(this._id);
+
+  final int _id;
+
+  /// Executes [sql] with optional positional [arguments].
+  ///
+  /// Supported argument types: null, int, double, String, Uint8List.
+  Future<void> execute(String sql, [List<Object?> arguments = const []]) {
+    return NlWcdb._channel.invokeMethod<void>('execute', <String, Object?>{
+      'id': _id,
+      'sql': sql,
+      'arguments': arguments,
+    });
+  }
+
+  /// Runs [sql] and returns all rows as column-name keyed maps.
+  ///
+  /// Supported argument types: null, int, double, String, Uint8List.
+  Future<List<Map<String, Object?>>> query(
+    String sql, [
+    List<Object?> arguments = const [],
+  ]) async {
+    final List<Object?>? rows = await NlWcdb._channel.invokeListMethod<Object?>(
+      'query',
+      <String, Object?>{'id': _id, 'sql': sql, 'arguments': arguments},
+    );
+    if (rows == null) {
+      return <Map<String, Object?>>[];
+    }
+    return rows
+        .map(
+          (Object? row) =>
+              (row! as Map<Object?, Object?>).cast<String, Object?>(),
+        )
+        .toList();
+  }
+
+  /// Runs [action] inside a BEGIN/COMMIT transaction.
+  ///
+  /// On error the transaction is rolled back and the original error is
+  /// rethrown.
+  Future<T> runInTransaction<T>(Future<T> Function() action) async {
+    await execute('BEGIN');
+    try {
+      final T result = await action();
+      await execute('COMMIT');
+      return result;
+    } catch (_) {
+      await execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  /// Repairs a corrupted database.
+  ///
+  /// iOS only. On Android this throws a [PlatformException] with code
+  /// `unsupported`.
+  Future<void> repair() {
+    return NlWcdb._channel.invokeMethod<void>('repair', <String, Object?>{
+      'id': _id,
+    });
+  }
+
+  /// Backs up the database.
+  ///
+  /// Each call writes one full material file, alternating between
+  /// `<database file name>-first.material` and `<database file name>-last.material`
+  /// in the database's directory, plus `<database file name>-incremental.material`
+  /// for incremental backup data.
+  /// iOS only. On Android this throws a [PlatformException] with code
+  /// `unsupported`.
+  Future<void> backup() {
+    return NlWcdb._channel.invokeMethod<void>('backup', <String, Object?>{
+      'id': _id,
+    });
+  }
+
+  /// Closes the database. Further operations on this instance fail.
+  Future<void> close() {
+    return NlWcdb._channel.invokeMethod<void>('close', <String, Object?>{
+      'id': _id,
+    });
+  }
+}
