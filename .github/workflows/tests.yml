@@ -1,0 +1,54 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: check
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            run=true
+          elif [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            run=true
+          elif git diff --name-status "${{ github.event.before }}" "${{ github.sha }}" -- .github/workflows/tests.yml | grep -q '^A'; then
+            run=true
+          else
+            run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          cache: true
+      - name: Plugin dependencies
+        run: flutter pub get
+      - name: Plugin analyze
+        run: flutter analyze
+      - name: Plugin tests
+        run: flutter test
+      - name: Example dependencies
+        working-directory: example
+        run: flutter pub get
+      - name: Example analyze
+        working-directory: example
+        run: flutter analyze
+      - name: Example tests
+        working-directory: example
+        run: flutter test
