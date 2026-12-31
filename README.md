@@ -2,13 +2,14 @@
 
 # NL_TOOL_FOR_WCDB_DART
 
-[![Platform](https://img.shields.io/badge/platform-iOS%2015%2B%20%7C%20Android-blue)](#platform-requirements)
-[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.6.0-blue)](pubspec.yaml)
-[![Dart](https://img.shields.io/badge/Dart-%5E3.14-0175C2)](pubspec.yaml)
-[![WCDB](https://img.shields.io/badge/WCDB-2.1.x-2ea44f)](https://github.com/Tencent/wcdb)
-[![Style](https://img.shields.io/badge/style-flutter__lints-40c4ff)](https://pub.dev/packages/flutter_lints)
-[![Distribution](https://img.shields.io/badge/distribution-git%20%7C%20path-lightgrey)](#installation)
+[![Tests](https://github.com/NealWills/nl_wcdb_dart/actions/workflows/tests.yml/badge.svg)](https://github.com/NealWills/nl_wcdb_dart/actions/workflows/tests.yml)
+[![Version](https://img.shields.io/badge/version-0.6.0-blue?logo=semver&logoColor=white)](pubspec.yaml)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue?logo=opensourceinitiative&logoColor=white)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-iOS%2015%2B%20%7C%20Android-blue?logo=flutter&logoColor=white)](#platform-requirements)
+[![Dart](https://img.shields.io/badge/Dart-%5E3.14-0175C2?logo=dart&logoColor=white)](pubspec.yaml)
+[![WCDB](https://img.shields.io/badge/WCDB-2.1.x-2ea44f?logo=sqlite&logoColor=white)](https://github.com/Tencent/wcdb)
+[![Style](https://img.shields.io/badge/style-flutter__lints-40c4ff?logo=dart&logoColor=white)](https://pub.dev/packages/flutter_lints)
+[![Distribution](https://img.shields.io/badge/distribution-git%20%7C%20path-lightgrey?logo=github&logoColor=black)](#installation)
 
 Flutter plugin wrapping [Tencent WCDB](https://github.com/Tencent/wcdb) for iOS and
 Android. Consumed via git or path dependency (not published on pub.dev).
