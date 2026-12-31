@@ -96,10 +96,16 @@ public class NlWcdbPlugin: NSObject, FlutterPlugin {
     let values = arguments["arguments"] as? [Any] ?? []
     let handle = try database.getHandle(writeHint: true)
     let statement = handle.getRawStatement()
+    defer {
+      // WCDB asserts isPrepared() in reset/clearBindings; a failed prepare
+      // must not reach them.
+      if WCDBHandleStatementCheckPrepared(statement) {
+        WCDBHandleStatementReset(statement)
+        WCDBHandleStatementClearBindings(statement)
+      }
+    }
     try prepare(statement, sql: sql, values: values)
     try stepToCompletion(statement)
-    WCDBHandleStatementReset(statement)
-    WCDBHandleStatementClearBindings(statement)
   }
 
   private func query(_ arguments: [String: Any]) throws -> [[String: Any]] {
@@ -108,6 +114,14 @@ public class NlWcdbPlugin: NSObject, FlutterPlugin {
     let values = arguments["arguments"] as? [Any] ?? []
     let handle = try database.getHandle(writeHint: false)
     let statement = handle.getRawStatement()
+    defer {
+      // WCDB asserts isPrepared() in reset/clearBindings; a failed prepare
+      // must not reach them.
+      if WCDBHandleStatementCheckPrepared(statement) {
+        WCDBHandleStatementReset(statement)
+        WCDBHandleStatementClearBindings(statement)
+      }
+    }
     try prepare(statement, sql: sql, values: values)
     let columnCount = WCDBHandleStatementGetColumnCount(statement)
     var columnNames: [String] = []
@@ -125,8 +139,6 @@ public class NlWcdbPlugin: NSObject, FlutterPlugin {
       rows.append(row)
       stepped = WCDBHandleStatementStep(statement)
     }
-    WCDBHandleStatementReset(statement)
-    WCDBHandleStatementClearBindings(statement)
     if !stepped {
       throw statementError(statement)
     }
