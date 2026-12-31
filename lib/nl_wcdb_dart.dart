@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import 'src/nl_wcdb_dart_guard.dart';
+
 export 'src/nl_wcdb_dart_orm.dart';
 export 'src/nl_wcdb_dart_winq.dart';
 
@@ -34,7 +36,11 @@ class NlWcdbDatabase {
   /// Executes [sql] with optional positional [arguments].
   ///
   /// Supported argument types: null, int, double, String, Uint8List.
-  Future<void> execute(String sql, [List<Object?> arguments = const []]) {
+  /// INSERT/REPLACE statements binding NULL into a primary key column are
+  /// rejected before reaching the native side with a [PlatformException] of
+  /// code `null_primary_key` naming the table, column and row.
+  Future<void> execute(String sql, [List<Object?> arguments = const []]) async {
+    await NlWcdbInsertGuard.checkNullPrimaryKey(query, sql, arguments);
     return NlWcdb._channel.invokeMethod<void>('execute', <String, Object?>{
       'id': _id,
       'sql': sql,
