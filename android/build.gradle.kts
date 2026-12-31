@@ -1,5 +1,5 @@
 group = "com.aoi.nl_wcdb_dart"
-version = "0.6.0"
+version = "0.6.1"
 
 buildscript {
     val kotlinVersion = "2.4.20"
