@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "dart": {
+      "command": "/opt/homebrew/bin/dart",
+      "args": [
+        "mcp-server",
+        "--flutter-sdk",
+        "/opt/homebrew/share/flutter",
+        "--disable",
+        "dart_tooling_daemon",
+        "--disable",
+        "lsp"
+      ],
+      "discoveryTimeoutMs": 60000,
+      "timeout": 300000
+    }
+  },
+  "$version": 4
+}
