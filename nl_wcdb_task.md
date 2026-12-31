@@ -149,6 +149,11 @@ class NlWcdbDatabase {
 runInTransaction is implemented Dart-side: execute("BEGIN"), run action,
 execute("COMMIT"); on error execute("ROLLBACK") then rethrow. No native transaction API needed.
 
+execute() intercepts INSERT/REPLACE binding NULL into a primary key column
+(Dart-side guard in lib/src/nl_wcdb_dart_guard.dart; schema via PRAGMA table_info):
+throws PlatformException code `null_primary_key` naming table/column/row before
+the statement reaches native. Covers raw execute, WINQ and ORM insert paths.
+
 repair/backup go through the channel: iOS implements natively; Android replies
 PlatformException(code: "unsupported"). backup() takes no arguments (aligned with
 the native WCDBSwift API; see iOS facts above).
@@ -224,7 +229,9 @@ before implementation (do not finalize unilaterally).
   repo to any other project (no consumer-specific tasks, docs, or code).
 - English everywhere in repo files: code, comments, UI strings, docs, commit messages. No Chinese.
 - Comments: none by default; only non-obvious "why".
-- Do NOT build or run the app unless the user explicitly asks.
+- Test cases (Dart unit tests and simulator integration tests, including the
+  example compile they trigger) run WITHOUT approval (user convention 2026-12-31).
+  Other app builds/runs still require explicit user approval.
 - Prefer an already-booted simulator; keep the app running after verification.
 - Git: push code only; never create/push tags during development phase.
 - Do NOT publish to pub.dev / Flutter's official package repo (user, 2026-12-31).

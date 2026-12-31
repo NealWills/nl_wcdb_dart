@@ -25,6 +25,9 @@ Android. Consumed via git or path dependency (not published on pub.dev).
   delete / create table / drop table, generating SQL + bind arguments.
 - ORM: Dart-side table schemas with Map-based CRUD and a typed DAO via
   toMap/fromMap callbacks.
+- Null primary key protection: INSERT/REPLACE statements binding NULL into a
+  primary key column are rejected before reaching the native side with
+  `PlatformException(code: "null_primary_key")` naming table, column and row.
 
 All database reads and writes run on one dedicated serial thread per platform
 (iOS serial `DispatchQueue`, Android single-thread `Executor`), so concurrent calls
