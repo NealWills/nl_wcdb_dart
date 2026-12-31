@@ -51,21 +51,31 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
-  Future<void> _createAndInsert() async {
-    await _run('create + insert', () async {
-      final NlWcdbDatabase db = _requireDb;
-      await db.execute(
+  Future<void> _createTable() async {
+    await _run('create table', () async {
+      await _requireDb.execute(
         'CREATE TABLE IF NOT EXISTS demo '
         '(id INTEGER PRIMARY KEY, name TEXT, score REAL, data BLOB)',
       );
-      await db.execute('DELETE FROM demo');
-      await db.execute(
+    });
+  }
+
+  Future<void> _insert() async {
+    await _run('insert', () async {
+      final int id = DateTime.now().millisecondsSinceEpoch;
+      await _requireDb.execute(
         'INSERT INTO demo VALUES (?, ?, ?, ?)',
-        <Object?>[1, 'alice', 9.5, Uint8List.fromList(<int>[1, 2, 3])],
+        <Object?>[id, 'alice', 9.5, Uint8List.fromList(<int>[1, 2, 3])],
       );
-      await db.execute(
+    });
+  }
+
+  Future<void> _insertNull() async {
+    await _run('insert null', () async {
+      final int id = DateTime.now().millisecondsSinceEpoch;
+      await _requireDb.execute(
         'INSERT INTO demo VALUES (?, ?, ?, ?)',
-        <Object?>[2, null, null, null],
+        <Object?>[id, null, null, null],
       );
     });
   }
@@ -89,10 +99,11 @@ class _MyAppState extends State<MyApp> {
 
   Future<void> _transactionCommit() async {
     await _run('transaction commit', () async {
+      final int id = DateTime.now().millisecondsSinceEpoch;
       await _requireDb.runInTransaction<void>(() async {
         await _requireDb.execute(
           'INSERT INTO demo VALUES (?, ?, ?, ?)',
-          <Object?>[10, 'tx', 1.0, null],
+          <Object?>[id, 'tx', 1.0, null],
         );
       });
     });
@@ -100,11 +111,12 @@ class _MyAppState extends State<MyApp> {
 
   Future<void> _transactionRollback() async {
     await _run('transaction rollback', () async {
+      final int id = DateTime.now().millisecondsSinceEpoch;
       try {
         await _requireDb.runInTransaction<void>(() async {
           await _requireDb.execute(
             'INSERT INTO demo VALUES (?, ?, ?, ?)',
-            <Object?>[11, 'rollback', 2.0, null],
+            <Object?>[id, 'rollback', 2.0, null],
           );
           throw StateError('deliberate failure');
         });
@@ -112,7 +124,8 @@ class _MyAppState extends State<MyApp> {
         _append('  action error rethrown as expected');
       }
       final List<Map<String, Object?>> rows = await _requireDb.query(
-        'SELECT * FROM demo WHERE id = 11',
+        'SELECT * FROM demo WHERE id = ?',
+        <Object?>[id],
       );
       if (rows.isNotEmpty) {
         throw StateError('rollback did not remove the row');
@@ -140,7 +153,9 @@ class _MyAppState extends State<MyApp> {
     final List<(String, VoidCallback)> actions = <(String, VoidCallback)>[
       ('Open', () => _open()),
       ('Open encrypted', () => _open(cipherKey: 'demo-key')),
-      ('Create + insert', _createAndInsert),
+      ('Create table', _createTable),
+      ('Insert', _insert),
+      ('Insert null', _insertNull),
       ('Query', _query),
       ('Tx commit', _transactionCommit),
       ('Tx rollback', _transactionRollback),
