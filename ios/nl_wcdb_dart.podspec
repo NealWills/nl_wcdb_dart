@@ -5,13 +5,14 @@
 Pod::Spec.new do |s|
   s.name             = 'nl_wcdb_dart'
   s.version          = '0.6.1'
-  s.summary          = 'A new Flutter plugin project.'
+  s.summary          = 'Flutter plugin wrapping Tencent WCDB (iOS + Android).'
   s.description      = <<-DESC
-A new Flutter plugin project.
+SQL-level API, encryption, transactions, Dart-side WINQ subset and ORM,
+plus native repair and backup on iOS, over Tencent WCDB.
                        DESC
-  s.homepage         = 'http://example.com'
+  s.homepage         = 'https://github.com/NealWills/nl_wcdb_dart'
   s.license          = { :file => '../LICENSE' }
-  s.author           = { 'Your Company' => 'email@example.com' }
+  s.author           = { 'NealWills' => 'https://github.com/NealWills' }
   s.source           = { :path => '.' }
   s.source_files = 'nl_wcdb_dart/Sources/nl_wcdb_dart/**/*'
   s.dependency 'Flutter'
