@@ -94,6 +94,11 @@ repair/backup (iOS native, verified in WCDBSwift sources 2026-12-31):
   `WCDBErrorGetMsg(CPPError) -> const char* _Nonnull`, `WCDBErrorGetLevel`.
   Column types: `WCDBColumnValueTypeInterger = 1` (spelling per source), Float,
   String, BLOB, Null. Bind/Get integer use `signed long long`; indexes are `int`.
+- Statement lifecycle (review fix 2026-12-31): execute/query reset + clearBindings
+  via `defer` so error paths also clean the shared raw statement; the statement
+  error is read BEFORE reset (throw expression evaluates before defer runs).
+- PrivacyInfo.xcprivacy stays commented; revisit before App Store submission if
+  WCDB turns out to use required-reason APIs.
 
 ### Android — Maven Central (re-verified against v2.1.15 tag sources 2026-12-31)
 
@@ -198,7 +203,8 @@ before implementation (do not finalize unilaterally).
        argument passing, PlatformException propagation, transaction COMMIT on success and
        ROLLBACK on error; ORM mapping round trips; WINQ-generated SQL + bind args;
        repair/backup channel calls and "unsupported" error surfacing.
-       DONE 2026-12-31: 37 tests (nl_wcdb_dart_test / nl_wcdb_dart_winq_test / nl_wcdb_dart_orm_test).
+       DONE 2026-12-31: 53 tests (nl_wcdb_dart_test / nl_wcdb_dart_winq_test /
+       nl_wcdb_dart_orm_test / nl_wcdb_dart_guard_test).
 6. [x] Static verification: `flutter analyze` clean (plugin + example); `flutter test` green.
        DONE 2026-12-31 incl. ORM/WINQ; re-run after any further change.
 7. [x] Native verification (ONLY with explicit user approval to build/run): example app on an
