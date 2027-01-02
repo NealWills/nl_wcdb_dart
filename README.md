@@ -175,6 +175,7 @@ Notes:
   internal `WCDB_Private` C bridge for raw SQL; re-verify bridge symbols and the
   module name when upgrading WCDB.
 - Android: `com.tencent.wcdb:compat:2.1.15`.
+- Upstream repository: https://github.com/Tencent/wcdb
 
 ## Example
 
@@ -189,3 +190,14 @@ This plugin is licensed under the BSD 3-Clause License (see [LICENSE](LICENSE)).
 WCDB itself is a separate work, also BSD 3-Clause licensed by Tencent. Apps that
 redistribute WCDB (e.g. bundle its binaries) must retain WCDB's copyright notice,
 license conditions and disclaimer, such as in an acknowledgments or licenses screen.
+
+## Acknowledgements
+
+- [Tencent WCDB](https://github.com/Tencent/wcdb) — the embedded database engine
+  this plugin wraps. Thanks to Tencent and the WCDB contributors for open-sourcing
+  it under the BSD 3-Clause License.
+- [SQLCipher](https://github.com/Tencent/sqlcipher) — the encryption layer behind
+  cipher-key support, bundled via WCDB; original SQLCipher by Zetetic LLC.
+- [Flutter](https://flutter.dev) — the plugin framework, tooling and test harness.
+- Badge rendering by [shields.io](https://shields.io) with icons from
+  [Simple Icons](https://simpleicons.org).
