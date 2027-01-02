@@ -143,6 +143,112 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('renders column-level references with actions', () {
+      final NlWinqCreateTable create = NlWinqCreateTable(
+        'child',
+        <NlWinqColumn>[
+          const NlWinqColumn('id', NlWinqType.integer, primaryKey: true),
+          const NlWinqColumn(
+            'parent_id',
+            NlWinqType.integer,
+            notNull: true,
+            references: NlWinqReference(
+              'parent',
+              'id',
+              onDelete: NlWinqFkAction.cascade,
+              onUpdate: NlWinqFkAction.noAction,
+            ),
+          ),
+        ],
+      );
+      expect(
+        create.sql,
+        'CREATE TABLE child ('
+        'id INTEGER PRIMARY KEY, '
+        'parent_id INTEGER NOT NULL REFERENCES parent(id) '
+        'ON DELETE CASCADE ON UPDATE NO ACTION)',
+      );
+    });
+
+    test('renders composite primary key and table-level foreign key', () {
+      final NlWinqCreateTable create = NlWinqCreateTable(
+        'sample',
+        <NlWinqColumn>[
+          const NlWinqColumn('track_id', NlWinqType.integer, notNull: true),
+          const NlWinqColumn('seq', NlWinqType.integer, notNull: true),
+          const NlWinqColumn('x', NlWinqType.real, notNull: true),
+          const NlWinqColumn('w', NlWinqType.real),
+        ],
+        primaryKey: <String>['track_id', 'seq'],
+        foreignKeys: <NlWinqForeignKey>[
+          const NlWinqForeignKey(
+            <String>['track_id'],
+            'track',
+            <String>['id'],
+            onDelete: NlWinqFkAction.cascade,
+          ),
+        ],
+        ifNotExists: true,
+      );
+      expect(
+        create.sql,
+        'CREATE TABLE IF NOT EXISTS sample ('
+        'track_id INTEGER NOT NULL, '
+        'seq INTEGER NOT NULL, '
+        'x REAL NOT NULL, '
+        'w REAL, '
+        'PRIMARY KEY (track_id, seq), '
+        'FOREIGN KEY (track_id) REFERENCES track(id) ON DELETE CASCADE)',
+      );
+    });
+
+    test('rejects mixing column-level and table-level primary keys', () {
+      expect(
+        () => NlWinqCreateTable(
+          'demo',
+          <NlWinqColumn>[
+            const NlWinqColumn('id', NlWinqType.integer, primaryKey: true),
+          ],
+          primaryKey: <String>['id'],
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  group('NlWinqCreateIndex and NlWinqDropIndex', () {
+    test('builds plain, unique and if-not-exists indexes', () {
+      expect(
+        NlWinqCreateIndex('idx_demo_seq', 'demo', <String>['seq']).sql,
+        'CREATE INDEX idx_demo_seq ON demo(seq)',
+      );
+      expect(
+        NlWinqCreateIndex(
+          'idx_demo_pair',
+          'demo',
+          <String>['a', 'b'],
+          unique: true,
+          ifNotExists: true,
+        ).sql,
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_demo_pair ON demo(a, b)',
+      );
+    });
+
+    test('rejects an empty column list', () {
+      expect(
+        () => NlWinqCreateIndex('idx_demo', 'demo', <String>[]),
+        throwsArgumentError,
+      );
+    });
+
+    test('builds drop with if exists', () {
+      expect(
+        NlWinqDropIndex('idx_demo', ifExists: true).sql,
+        'DROP INDEX IF EXISTS idx_demo',
+      );
+      expect(NlWinqDropIndex('idx_demo').sql, 'DROP INDEX idx_demo');
+    });
   });
 
   group('NlWinqDropTable', () {

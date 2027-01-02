@@ -61,6 +61,56 @@ void main() {
       expect(log.last.arguments['arguments'], <Object?>[1, 'alice']);
     });
 
+    test('create forwards composite key, foreign key and indexes', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      final NlWcdbTable child = NlWcdbTable(
+        'sample',
+        <NlWcdbColumn>[
+          const NlWcdbColumn('track_id', NlWcdbColumnType.integer, notNull: true),
+          const NlWcdbColumn('seq', NlWcdbColumnType.integer, notNull: true),
+        ],
+        primaryKey: <String>['track_id', 'seq'],
+        foreignKeys: <NlWinqForeignKey>[
+          const NlWinqForeignKey(
+            <String>['track_id'],
+            'track',
+            <String>['id'],
+            onDelete: NlWinqFkAction.cascade,
+          ),
+        ],
+        indexes: <NlWinqCreateIndex>[
+          NlWinqCreateIndex('idx_sample_seq', 'sample', <String>['seq']),
+        ],
+      );
+      log.clear();
+      await child.create(db, ifNotExists: true);
+      expect(
+        log.map((MethodCall call) => call.arguments['sql']).toList(),
+        <String>[
+          'CREATE TABLE IF NOT EXISTS sample ('
+              'track_id INTEGER NOT NULL, seq INTEGER NOT NULL, '
+              'PRIMARY KEY (track_id, seq), '
+              'FOREIGN KEY (track_id) REFERENCES track(id) ON DELETE CASCADE)',
+          'CREATE INDEX IF NOT EXISTS idx_sample_seq ON sample(seq)',
+        ],
+      );
+    });
+
+    test('insertMany sends the whole batch in one call', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      await table.insertMany(db, <Map<String, Object?>>[
+        <String, Object?>{'id': 1, 'name': 'a'},
+        <String, Object?>{'id': 2, 'name': 'b'},
+      ]);
+      expect(log.last.method, 'insertMany');
+      expect(log.last.arguments['table'], 'demo');
+      expect(log.last.arguments['columns'], <String>['id', 'name']);
+      expect(log.last.arguments['rows'], <Object?>[
+        <Object?>[1, 'a'],
+        <Object?>[2, 'b'],
+      ]);
+    });
+
     test('query forwards where, order and limit', () async {
       final NlWcdbDatabase db = await openDatabase();
       reply = (MethodCall call) {
@@ -125,6 +175,23 @@ void main() {
       await dao.insert(db, DemoModel(2, 'bob'));
       expect(log.last.arguments['sql'], 'INSERT INTO demo (id, name) VALUES (?, ?)');
       expect(log.last.arguments['arguments'], <Object?>[2, 'bob']);
+    });
+
+    test('insertAll maps models into one batch call', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      await dao.insertAll(db, <DemoModel>[DemoModel(1, 'a'), DemoModel(2, 'b')]);
+      expect(log.last.method, 'insertMany');
+      expect(log.last.arguments['rows'], <Object?>[
+        <Object?>[1, 'a'],
+        <Object?>[2, 'b'],
+      ]);
+    });
+
+    test('insertAll with an empty list is a no-op', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      log.clear();
+      await dao.insertAll(db, <DemoModel>[]);
+      expect(log, isEmpty);
     });
 
     test('query maps rows back to models', () async {

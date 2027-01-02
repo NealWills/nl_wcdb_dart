@@ -109,6 +109,80 @@ void main() {
     });
   });
 
+  group('insertMany', () {
+    test('sends table, columns and rows in one call', () async {
+      final NlWcdbDatabase db = await openTestDatabase();
+      log.clear();
+      await db.insertMany('demo', <Map<String, Object?>>[
+        <String, Object?>{'id': 1, 'name': 'a'},
+        <String, Object?>{'id': 2, 'name': 'b'},
+      ]);
+
+      final MethodCall call =
+          log.where((MethodCall c) => c.method == 'insertMany').single;
+      expect(call.arguments, <String, Object?>{
+        'id': 7,
+        'table': 'demo',
+        'columns': <String>['id', 'name'],
+        'rows': <Object?>[
+          <Object?>[1, 'a'],
+          <Object?>[2, 'b'],
+        ],
+      });
+    });
+
+    test('aligns row values to the first row column order', () async {
+      final NlWcdbDatabase db = await openTestDatabase();
+      log.clear();
+      await db.insertMany('demo', <Map<String, Object?>>[
+        <String, Object?>{'id': 1, 'name': 'a'},
+        <String, Object?>{'name': 'b', 'id': 2},
+      ]);
+
+      expect(
+        log.where((MethodCall c) => c.method == 'insertMany').single
+            .arguments['rows'],
+        <Object?>[
+          <Object?>[1, 'a'],
+          <Object?>[2, 'b'],
+        ],
+      );
+    });
+
+    test('empty batch is a no-op', () async {
+      final NlWcdbDatabase db = await openTestDatabase();
+      log.clear();
+      await db.insertMany('demo', <Map<String, Object?>>[]);
+      expect(log, isEmpty);
+    });
+
+    test('rejects mismatched column sets before reaching the channel', () async {
+      final NlWcdbDatabase db = await openTestDatabase();
+      log.clear();
+      await expectLater(
+        db.insertMany('demo', <Map<String, Object?>>[
+          <String, Object?>{'id': 1, 'name': 'a'},
+          <String, Object?>{'id': 2},
+        ]),
+        throwsA(isA<ArgumentError>()),
+      );
+      expect(log, isEmpty);
+    });
+
+    test('propagates PlatformException', () async {
+      final NlWcdbDatabase db = await openTestDatabase();
+      reply = (MethodCall call) => call.method == 'insertMany'
+          ? throw PlatformException(code: 'wcdb_error', message: 'batch failed')
+          : null;
+      await expectLater(
+        db.insertMany('demo', <Map<String, Object?>>[
+          <String, Object?>{'id': 1},
+        ]),
+        throwsA(isA<PlatformException>()),
+      );
+    });
+  });
+
   group('query', () {
     test('passes sql and arguments and decodes rows', () async {
       final NlWcdbDatabase db = await openTestDatabase();

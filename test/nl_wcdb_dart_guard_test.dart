@@ -174,5 +174,68 @@ void main() {
       final NlWcdbDatabase db = await openDatabase();
       await db.execute('INSERT INTO demo VALUES (?1, ?2)', <Object?>[1, 'x']);
     });
+
+    test('rejects null pk in a batch row and never reaches insertMany', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      log.clear();
+      await expectLater(
+        db.insertMany('demo', <Map<String, Object?>>[
+          <String, Object?>{'id': 1, 'name': 'a'},
+          <String, Object?>{'id': null, 'name': 'b'},
+        ]),
+        throwsA(
+          isA<PlatformException>()
+              .having((PlatformException e) => e.code, 'code', 'null_primary_key')
+              .having((PlatformException e) => e.message, 'message', contains('row 2')),
+        ),
+      );
+      expect(log.where((MethodCall call) => call.method == 'insertMany'), isEmpty);
+    });
+
+    test('allows a valid batch and caches the schema', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      log.clear();
+      await db.insertMany('demo', <Map<String, Object?>>[
+        <String, Object?>{'id': 1, 'name': 'a'},
+      ]);
+      await db.insertMany('demo', <Map<String, Object?>>[
+        <String, Object?>{'id': 2, 'name': 'b'},
+      ]);
+      expect(log.where((MethodCall call) => call.method == 'query').length, 1);
+      expect(log.where((MethodCall call) => call.method == 'insertMany').length, 2);
+    });
+
+    test('allows a batch omitting the pk column', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      log.clear();
+      await db.insertMany('demo', <Map<String, Object?>>[
+        <String, Object?>{'name': 'a'},
+      ]);
+      expect(log.where((MethodCall call) => call.method == 'insertMany').length, 1);
+    });
+
+    test('allows nulls in a batch when the table has no primary key', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      hasPrimaryKey = false;
+      log.clear();
+      await db.insertMany('demo', <Map<String, Object?>>[
+        <String, Object?>{'id': null, 'name': 'a'},
+      ]);
+      expect(log.where((MethodCall call) => call.method == 'insertMany').length, 1);
+    });
+
+    test('rejects null pk through ORM insertMany', () async {
+      final NlWcdbDatabase db = await openDatabase();
+      final NlWcdbTable table = NlWcdbTable('demo', <NlWcdbColumn>[
+        const NlWcdbColumn('id', NlWcdbColumnType.integer, primaryKey: true),
+        const NlWcdbColumn('name', NlWcdbColumnType.text),
+      ]);
+      await expectLater(
+        table.insertMany(db, <Map<String, Object?>>[
+          <String, Object?>{'id': null, 'name': 'x'},
+        ]),
+        nullPkFailure,
+      );
+    });
   });
 }
