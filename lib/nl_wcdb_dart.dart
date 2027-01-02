@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 
 import 'src/nl_wcdb_dart_guard.dart';
 
+export 'src/nl_wcdb_dart_annotations.dart';
+export 'src/nl_wcdb_dart_model.dart';
 export 'src/nl_wcdb_dart_orm.dart';
 export 'src/nl_wcdb_dart_winq.dart';
 
@@ -52,6 +54,46 @@ class NlWcdbDatabase {
       'id': _id,
       'sql': sql,
       'arguments': arguments,
+    });
+  }
+
+  /// Inserts [rows] into [table] in one channel call and one transaction.
+  ///
+  /// The column set is taken from the first row; every row must carry the
+  /// same keys. An empty batch is a no-op. On failure the whole batch is
+  /// rolled back and the error rethrown. Inside [runInTransaction] the batch
+  /// joins the outer transaction instead of starting its own.
+  /// The null primary key guard applies to every row.
+  Future<void> insertMany(String table, List<Map<String, Object?>> rows) async {
+    if (rows.isEmpty) {
+      return;
+    }
+    final List<String> columns = rows.first.keys.toList();
+    for (final Map<String, Object?> row in rows) {
+      if (row.length != columns.length || !columns.every(row.containsKey)) {
+        throw ArgumentError(
+          'insertMany requires identical column sets in every row',
+        );
+      }
+    }
+    final List<List<Object?>> values = rows
+        .map(
+          (Map<String, Object?> row) =>
+              columns.map((String column) => row[column]).toList(),
+        )
+        .toList();
+    await NlWcdbInsertGuard.checkNullPrimaryKeyRows(
+      query,
+      table,
+      columns,
+      values,
+      _schemaCache,
+    );
+    return NlWcdb._channel.invokeMethod<void>('insertMany', <String, Object?>{
+      'id': _id,
+      'table': table,
+      'columns': columns,
+      'rows': values,
     });
   }
 

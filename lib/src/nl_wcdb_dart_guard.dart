@@ -57,11 +57,7 @@ class NlWcdbInsertGuard {
     final List<Map<String, Object?>> schema =
         schemaCache[table] ?? await query('PRAGMA table_info($table)');
     schemaCache[table] = schema;
-    final List<Map<String, Object?>> primaryKeys = schema
-        .where((Map<String, Object?> row) => (row['pk'] as int? ?? 0) > 0)
-        .toList()
-      ..sort((Map<String, Object?> a, Map<String, Object?> b) =>
-          (a['pk'] as int).compareTo(b['pk'] as int));
+    final List<Map<String, Object?>> primaryKeys = _primaryKeys(schema);
     if (primaryKeys.isEmpty) {
       return;
     }
@@ -100,6 +96,42 @@ class NlWcdbInsertGuard {
       }
       priorPlaceholders += tokens.where((String t) => t.trim() == '?').length;
     }
+  }
+
+  /// Row-based variant for structured batches (insertMany): columns and
+  /// values are known, so no SQL parsing is needed.
+  static Future<void> checkNullPrimaryKeyRows(
+    Future<List<Map<String, Object?>>> Function(String sql) query,
+    String table,
+    List<String> columns,
+    List<List<Object?>> rows,
+    Map<String, List<Map<String, Object?>>> schemaCache,
+  ) async {
+    final List<Map<String, Object?>> schema =
+        schemaCache[table] ?? await query('PRAGMA table_info($table)');
+    schemaCache[table] = schema;
+    for (final Map<String, Object?> pk in _primaryKeys(schema)) {
+      final String pkName = pk['name']! as String;
+      final int position = columns.indexOf(pkName);
+      if (position < 0) {
+        continue;
+      }
+      for (int rowIndex = 0; rowIndex < rows.length; rowIndex++) {
+        if (rows[rowIndex][position] == null) {
+          throw _failure(table, pkName, rowIndex);
+        }
+      }
+    }
+  }
+
+  static List<Map<String, Object?>> _primaryKeys(
+    List<Map<String, Object?>> schema,
+  ) {
+    return schema
+        .where((Map<String, Object?> row) => (row['pk'] as int? ?? 0) > 0)
+        .toList()
+      ..sort((Map<String, Object?> a, Map<String, Object?> b) =>
+          (a['pk'] as int).compareTo(b['pk'] as int));
   }
 
   static PlatformException _failure(String table, String column, int rowIndex) {

@@ -2,8 +2,80 @@ import 'dart:typed_data';
 
 import '../nl_wcdb_dart.dart';
 
+export 'nl_wcdb_dart_types.dart';
+
 /// Column value types supported by WINQ table definitions.
 enum NlWinqType { integer, real, text, blob }
+
+extension on NlWinqFkAction {
+  String get sqlName {
+    switch (this) {
+      case NlWinqFkAction.cascade:
+        return 'CASCADE';
+      case NlWinqFkAction.setNull:
+        return 'SET NULL';
+      case NlWinqFkAction.setDefault:
+        return 'SET DEFAULT';
+      case NlWinqFkAction.restrict:
+        return 'RESTRICT';
+      case NlWinqFkAction.noAction:
+        return 'NO ACTION';
+    }
+  }
+}
+
+/// Column-level foreign key: `REFERENCES table(column)` with optional
+/// referential actions.
+class NlWinqReference {
+  const NlWinqReference(this.table, this.column, {this.onDelete, this.onUpdate});
+
+  final String table;
+  final String column;
+  final NlWinqFkAction? onDelete;
+  final NlWinqFkAction? onUpdate;
+
+  String get definition {
+    final StringBuffer buffer = StringBuffer('REFERENCES $table($column)');
+    if (onDelete != null) {
+      buffer.write(' ON DELETE ${onDelete!.sqlName}');
+    }
+    if (onUpdate != null) {
+      buffer.write(' ON UPDATE ${onUpdate!.sqlName}');
+    }
+    return buffer.toString();
+  }
+}
+
+/// Table-level foreign key constraint, covering composite keys.
+class NlWinqForeignKey {
+  const NlWinqForeignKey(
+    this.columns,
+    this.referencesTable,
+    this.referencesColumns, {
+    this.onDelete,
+    this.onUpdate,
+  });
+
+  final List<String> columns;
+  final String referencesTable;
+  final List<String> referencesColumns;
+  final NlWinqFkAction? onDelete;
+  final NlWinqFkAction? onUpdate;
+
+  String get definition {
+    final StringBuffer buffer = StringBuffer(
+      'FOREIGN KEY (${columns.join(', ')}) '
+      'REFERENCES $referencesTable(${referencesColumns.join(', ')})',
+    );
+    if (onDelete != null) {
+      buffer.write(' ON DELETE ${onDelete!.sqlName}');
+    }
+    if (onUpdate != null) {
+      buffer.write(' ON UPDATE ${onUpdate!.sqlName}');
+    }
+    return buffer.toString();
+  }
+}
 
 /// A column definition for [NlWinqCreateTable].
 class NlWinqColumn {
@@ -15,6 +87,7 @@ class NlWinqColumn {
     this.notNull = false,
     this.unique = false,
     this.defaultValue,
+    this.references,
   });
 
   final String name;
@@ -24,6 +97,7 @@ class NlWinqColumn {
   final bool notNull;
   final bool unique;
   final Object? defaultValue;
+  final NlWinqReference? references;
 
   String get definition {
     final StringBuffer buffer = StringBuffer('$name ${type.sqlName}');
@@ -41,6 +115,9 @@ class NlWinqColumn {
     }
     if (defaultValue != null) {
       buffer.write(' DEFAULT ${_literal(defaultValue)}');
+    }
+    if (references != null) {
+      buffer.write(' ${references!.definition}');
     }
     return buffer.toString();
   }
@@ -223,23 +300,46 @@ class NlWinqDelete {
 }
 
 /// CREATE TABLE builder.
+///
+/// [primaryKey] declares a table-level (possibly composite) primary key;
+/// it must not be combined with column-level `primaryKey` flags.
 class NlWinqCreateTable {
-  NlWinqCreateTable(this._table, this._columns, {this.ifNotExists = false}) {
+  NlWinqCreateTable(
+    this._table,
+    this._columns, {
+    this.ifNotExists = false,
+    this.primaryKey = const <String>[],
+    this.foreignKeys = const <NlWinqForeignKey>[],
+  }) {
     if (_columns.isEmpty) {
       throw ArgumentError('create table requires at least one column');
+    }
+    if (primaryKey.isNotEmpty &&
+        _columns.any((NlWinqColumn column) => column.primaryKey)) {
+      throw ArgumentError(
+        'use either column-level primaryKey or table-level primaryKey, not both',
+      );
     }
   }
 
   final String _table;
   final List<NlWinqColumn> _columns;
   final bool ifNotExists;
+  final List<String> primaryKey;
+  final List<NlWinqForeignKey> foreignKeys;
 
   String get sql {
     final String prefix = ifNotExists ? 'IF NOT EXISTS ' : '';
-    final String definitions = _columns
+    final List<String> parts = _columns
         .map((NlWinqColumn column) => column.definition)
-        .join(', ');
-    return 'CREATE TABLE $prefix$_table ($definitions)';
+        .toList();
+    if (primaryKey.isNotEmpty) {
+      parts.add('PRIMARY KEY (${primaryKey.join(', ')})');
+    }
+    for (final NlWinqForeignKey foreignKey in foreignKeys) {
+      parts.add(foreignKey.definition);
+    }
+    return 'CREATE TABLE $prefix$_table (${parts.join(', ')})';
   }
 
   List<Object?> get arguments => const <Object?>[];
@@ -255,6 +355,50 @@ class NlWinqDropTable {
   String get sql {
     final String prefix = ifExists ? 'IF EXISTS ' : '';
     return 'DROP TABLE $prefix$_table';
+  }
+
+  List<Object?> get arguments => const <Object?>[];
+}
+
+/// CREATE INDEX builder.
+class NlWinqCreateIndex {
+  NlWinqCreateIndex(
+    this.name,
+    this.table,
+    this.columns, {
+    this.unique = false,
+    this.ifNotExists = false,
+  }) {
+    if (columns.isEmpty) {
+      throw ArgumentError('create index requires at least one column');
+    }
+  }
+
+  final String name;
+  final String table;
+  final List<String> columns;
+  final bool unique;
+  final bool ifNotExists;
+
+  String get sql {
+    final String uniquePrefix = unique ? 'UNIQUE ' : '';
+    final String prefix = ifNotExists ? 'IF NOT EXISTS ' : '';
+    return 'CREATE ${uniquePrefix}INDEX $prefix$name ON $table(${columns.join(', ')})';
+  }
+
+  List<Object?> get arguments => const <Object?>[];
+}
+
+/// DROP INDEX builder.
+class NlWinqDropIndex {
+  NlWinqDropIndex(this.name, {this.ifExists = false});
+
+  final String name;
+  final bool ifExists;
+
+  String get sql {
+    final String prefix = ifExists ? 'IF EXISTS ' : '';
+    return 'DROP INDEX $prefix$name';
   }
 
   List<Object?> get arguments => const <Object?>[];
@@ -284,5 +428,13 @@ extension NlWcdbWinq on NlWcdbDatabase {
 
   Future<void> dropTable(NlWinqDropTable drop) {
     return execute(drop.sql);
+  }
+
+  Future<void> createIndex(NlWinqCreateIndex index) {
+    return execute(index.sql);
+  }
+
+  Future<void> dropIndex(NlWinqDropIndex index) {
+    return execute(index.sql);
   }
 }

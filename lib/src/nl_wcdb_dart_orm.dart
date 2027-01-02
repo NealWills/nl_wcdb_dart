@@ -7,16 +7,46 @@ typedef NlWcdbColumn = NlWinqColumn;
 typedef NlWcdbColumnType = NlWinqType;
 
 /// A table schema with Map-based CRUD on top of the SQL API.
+///
+/// [primaryKey] declares a table-level (possibly composite) primary key;
+/// [foreignKeys] declares table-level foreign key constraints; [indexes]
+/// are created by [create] with the same `ifNotExists` flag.
 class NlWcdbTable {
-  NlWcdbTable(this.name, this.columns);
+  NlWcdbTable(
+    this.name,
+    this.columns, {
+    this.primaryKey = const <String>[],
+    this.foreignKeys = const <NlWinqForeignKey>[],
+    this.indexes = const <NlWinqCreateIndex>[],
+  });
 
   final String name;
   final List<NlWcdbColumn> columns;
+  final List<String> primaryKey;
+  final List<NlWinqForeignKey> foreignKeys;
+  final List<NlWinqCreateIndex> indexes;
 
-  Future<void> create(NlWcdbDatabase db, {bool ifNotExists = false}) {
-    return db.createTable(
-      NlWinqCreateTable(name, columns, ifNotExists: ifNotExists),
+  Future<void> create(NlWcdbDatabase db, {bool ifNotExists = false}) async {
+    await db.createTable(
+      NlWinqCreateTable(
+        name,
+        columns,
+        ifNotExists: ifNotExists,
+        primaryKey: primaryKey,
+        foreignKeys: foreignKeys,
+      ),
     );
+    for (final NlWinqCreateIndex index in indexes) {
+      await db.createIndex(
+        NlWinqCreateIndex(
+          index.name,
+          index.table,
+          index.columns,
+          unique: index.unique,
+          ifNotExists: ifNotExists || index.ifNotExists,
+        ),
+      );
+    }
   }
 
   Future<void> drop(NlWcdbDatabase db, {bool ifExists = false}) {
@@ -25,6 +55,10 @@ class NlWcdbTable {
 
   Future<void> insert(NlWcdbDatabase db, Map<String, Object?> row) {
     return db.insert(NlWinqInsert(name, row));
+  }
+
+  Future<void> insertMany(NlWcdbDatabase db, List<Map<String, Object?>> rows) {
+    return db.insertMany(name, rows);
   }
 
   Future<List<Map<String, Object?>>> query(
@@ -89,6 +123,10 @@ class NlWcdbDao<T> {
 
   Future<void> insert(NlWcdbDatabase db, T model) {
     return table.insert(db, toMap(model));
+  }
+
+  Future<void> insertAll(NlWcdbDatabase db, List<T> models) {
+    return table.insertMany(db, models.map(toMap).toList());
   }
 
   Future<List<T>> query(
