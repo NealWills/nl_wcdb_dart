@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:nl_wcdb_dart/nl_wcdb_dart.dart';
 
+import 'model_demo.dart';
+
 void main() {
   runApp(const MyApp());
 }
@@ -133,6 +135,104 @@ class _MyAppState extends State<MyApp> {
     });
   }
 
+  Future<void> _modelSetup() async {
+    await _run('model setup', () async {
+      NlWcdbModels.register(const TrackModelDefinition());
+      NlWcdbModels.register(const SampleModelDefinition());
+      await _db?.close();
+      _db = await NlWcdb.open('$_dir/model.db');
+      await _requireDb.execute('PRAGMA foreign_keys = ON');
+      await _requireDb.createTableOf<TrackModel>();
+      await _requireDb.createTableOf<SampleModel>();
+    });
+  }
+
+  Future<void> _modelBatch() async {
+    await _run('model batch insert', () async {
+      final NlWcdbDatabase db = _requireDb;
+      final int seq = DateTime.now().millisecondsSinceEpoch;
+      final TrackModel track = TrackModel()
+        ..seq = seq
+        ..kind = 2
+        ..width = 3.5
+        ..startedAt = DateTime.now();
+      await db.insertModel(track);
+      final TrackModel stored = (await db.objects<TrackModel>(
+        where: TrackModelProps.seq.equals(seq),
+      )).single;
+      const int count = 5000;
+      final Stopwatch watch = Stopwatch()..start();
+      await db.insertAll(<SampleModel>[
+        for (int i = 0; i < count; i++)
+          SampleModel()
+            ..trackId = stored.id
+            ..seq = i
+            ..x = i.toDouble()
+            ..y = (i * 2).toDouble()
+            ..w = i.isEven ? null : 0.5,
+      ]);
+      watch.stop();
+      _append(
+        '  track id=${stored.id}: $count samples in '
+        '${watch.elapsedMilliseconds} ms (one channel call)',
+      );
+    });
+  }
+
+  Future<void> _modelQuery() async {
+    await _run('model typed query', () async {
+      final NlWcdbDatabase db = _requireDb;
+      final List<TrackModel> tracks = await db.objects<TrackModel>(
+        orderBy: <NlWcdbOrder>[TrackModelProps.seq.desc()],
+        limit: 1,
+      );
+      if (tracks.isEmpty) {
+        _append('  no tracks yet; run Model batch first');
+        return;
+      }
+      final int id = tracks.first.id;
+      final List<SampleModel> samples = await db.objects<SampleModel>(
+        where: SampleModelProps.trackId.equals(id) & SampleModelProps.w.isNull(),
+        orderBy: <NlWcdbOrder>[SampleModelProps.seq.asc()],
+        limit: 5,
+      );
+      for (final SampleModel sample in samples) {
+        _append(
+          '  sample seq=${sample.seq} x=${sample.x} '
+          'y=${sample.y} w=${sample.w}',
+        );
+      }
+      final Object? total = (await db.query(
+        'SELECT COUNT(*) AS c FROM sample WHERE track_id = ?',
+        <Object?>[id],
+      )).single['c'];
+      _append('  track $id: $total samples, first null-width rows above');
+    });
+  }
+
+  Future<void> _modelCascade() async {
+    await _run('model cascade delete', () async {
+      final NlWcdbDatabase db = _requireDb;
+      final List<TrackModel> tracks = await db.objects<TrackModel>(
+        orderBy: <NlWcdbOrder>[TrackModelProps.seq.desc()],
+        limit: 1,
+      );
+      if (tracks.isEmpty) {
+        _append('  no tracks yet; run Model batch first');
+        return;
+      }
+      final int id = tracks.first.id;
+      Future<Object?> count() async => (await db.query(
+        'SELECT COUNT(*) AS c FROM sample WHERE track_id = ?',
+        <Object?>[id],
+      )).single['c'];
+      final Object? before = await count();
+      await db.deleteModel<TrackModel>(where: TrackModelProps.id.equals(id));
+      final Object? after = await count();
+      _append('  deleted track $id: samples $before -> $after (cascade)');
+    });
+  }
+
   Future<void> _repair() async {
     await _run('repair', () => _requireDb.repair());
   }
@@ -159,6 +259,10 @@ class _MyAppState extends State<MyApp> {
       ('Query', _query),
       ('Tx commit', _transactionCommit),
       ('Tx rollback', _transactionRollback),
+      ('Model setup', _modelSetup),
+      ('Model batch', _modelBatch),
+      ('Model query', _modelQuery),
+      ('Model cascade', _modelCascade),
       ('Repair', _repair),
       ('Backup', _backup),
       ('Close', _close),
