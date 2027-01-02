@@ -243,3 +243,83 @@ before implementation (do not finalize unilaterally).
 - Do NOT publish to pub.dev / Flutter's official package repo (user, 2026-12-31).
 - Commit messages in English; include all workspace changes when committing.
 - Network hangs: use proxy http://127.0.0.1:7897.
+
+## Upgrade v0.7.0 (2027-01-02) — batch insert + DDL + model codegen
+
+User-approved design (2027-01-02): full proposal implemented; generator lives
+in a companion package `generator/`; release pushes commits only, NO tag
+(consuming apps pin a commit hash).
+
+### Batch insert (verified native facts, WCDB 2.1.x)
+
+- Channel method `insertMany {id, table, columns, rows}`: ONE call, ONE
+  transaction, prepare once, loop bind/step. Empty batch no-op; failure
+  rolls back the whole batch; inside a Dart-side transaction the batch joins
+  it (no double BEGIN). Null-PK guard checks every row via the schema cache.
+- iOS: `database.run(transaction:)` is public and nesting-aware
+  (`handle.isInTransaction`); inside the closure use `handle.getRawStatement()`
+  with the existing C-bridge prepare/bind/step/reset loop. Validation errors
+  are thrown BEFORE the transaction so their messages survive WCDB's
+  handle-error rethrow.
+- Android compat: `inTransaction()` reflects the real sqlite state (a raw
+  Dart-side BEGIN is invisible to the compat transaction stack, so check this
+  instead of the stack); `compileStatement()` + `bindAllArgs`/`executeInsert`/
+  `clearBindings` loop; `SQLiteStatement extends SQLiteClosable` (`.use {}`);
+  each execute reuses the cached main prepared statement
+  (`Handle.preparedWithMainStatement`).
+- Dart: `db.insertMany(table, rows)` (identical key sets required, values
+  aligned to first-row column order), `table.insertMany`, `dao.insertAll`.
+
+### DDL enhancements
+
+- `NlWinqReference` (column-level REFERENCES + actions), `NlWinqForeignKey`
+  (table-level, composite), `NlWinqFkAction` enum, `NlWinqCreateTable`
+  `primaryKey`/`foreignKeys` (mixing column- and table-level PK is rejected),
+  `NlWinqCreateIndex`/`NlWinqDropIndex` + db extensions. `NlWcdbTable` takes
+  `primaryKey`/`foreignKeys`/`indexes`; `create()` applies ifNotExists to indexes.
+- FK enforcement needs `PRAGMA foreign_keys = ON` after every open (app side).
+
+### Model-binding ORM (B2 codegen) — decisions and language constraints
+
+- Runtime: `NlWcdbModel` marker, `NlWcdbModelDefinition<T>`, `NlWcdbModels`
+  registry (register once at startup), typed refs/conditions, db extensions
+  `createTableOf<T>` / `insertModel` / `insertAll` / `objects<T>` /
+  `updateModel` / `deleteModel`.
+- CONSTRAINT (Dart): extension conflict resolution is by RECEIVER type, not
+  argument types — model methods MUST NOT share names with the WINQ extension
+  (`insertModel` vs `insert`), otherwise existing WINQ call sites break.
+- CONSTRAINT (Dart): `operator ==` must return bool → typed equality is
+  `.equals()` (drift-style); `&`/`|` combine conditions.
+- CONSTRAINT (Dart): statics are NOT inherited → typed column references live
+  on a generated public `<Model>Props` class, not on the model class.
+- Generator: companion package `generator/` (`nl_wcdb_dart_generator`), pure
+  Dart, ZERO dependency on the plugin at build time (builders run on the plain
+  Dart VM and cannot load Flutter libraries). Annotations are matched via
+  `TypeChecker.fromUrl` against the Flutter-free
+  `package:nl_wcdb_dart/annotations.dart` library; `NlWinqFkAction` lives in
+  `lib/src/nl_wcdb_dart_types.dart` to keep that chain Flutter-free.
+- Annotation is `@NlWcdbEntity` (NOT `@NlWcdbTable` — collides with the ORM
+  class). Models extend generated `_$<Model>` and declare a part directive;
+  generated `*.nlwcdb.dart` files are committed; regenerate with
+  `dart run build_runner build` (build_runner 2.17 removed
+  --delete-conflicting-outputs).
+- Type mapping: int/double/String/bool(0/1)/DateTime(epoch ms)/Uint8List +
+  nullable forms; snake_case columns; autoincrement PK omitted from INSERT
+  when 0/null; composite PK = multiple @primaryKey fields (column-level PK
+  flag suppressed in that case).
+- Toolchain: analyzer 14.8.0 / source_gen 4.3.1 / build 5.0.0 (new element
+  model: `isOriginDeclaration` instead of `isSynthetic`, DartObject from
+  `package:analyzer/dart/constant/value.dart`).
+
+### Verification status (2027-01-02)
+
+- Plugin analyze clean; 91 Dart unit tests green. Generator analyze clean;
+  5 golden tests green. Example analyze clean; widget test green.
+- iOS simulator (iPhone 18 Pro, iOS 27.3): 7/7 integration tests pass,
+  incl. 2000-row batch, batch rollback, transaction nesting, 50,000-row
+  model batch, composite PK + FK cascade, typed queries.
+- Android emulator (Medium_Phone_API_37.0): 7/7 integration tests pass —
+  FIRST Android native verification of the plugin (task 7 gap closed).
+  repair/backup correctly report `unsupported`; the integration test branches
+  on Platform.isIOS. Emulator launch needs ANDROID_SDK_ROOT=$HOME/Library/Android/sdk.
+- CI: generator job + example codegen freshness check added.
