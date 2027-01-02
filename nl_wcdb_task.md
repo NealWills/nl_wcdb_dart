@@ -247,8 +247,9 @@ before implementation (do not finalize unilaterally).
 ## Upgrade v0.7.0 (2027-01-02) — batch insert + DDL + model codegen
 
 User-approved design (2027-01-02): full proposal implemented; generator lives
-in a companion package `generator/`; release pushes commits only, NO tag
-(consuming apps pin a commit hash).
+in a companion package `generator/`. Delivery first pushed commits only;
+after full verification the user requested the formal release (2027-01-02):
+tag `0.7.0` pushed, consuming apps may pin the tag or a commit hash.
 
 ### Batch insert (verified native facts, WCDB 2.1.x)
 
