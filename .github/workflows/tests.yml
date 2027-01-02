@@ -55,6 +55,31 @@ jobs:
       - name: Example tests
         working-directory: example
         run: flutter test
+      - name: Example codegen is up to date
+        working-directory: example
+        run: |
+          dart run build_runner build
+          git diff --exit-code -- lib/model_demo.nlwcdb.dart
+
+  generator:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          cache: true
+      - name: Generator dependencies
+        working-directory: generator
+        run: dart pub get
+      - name: Generator analyze
+        working-directory: generator
+        run: dart analyze
+      - name: Generator tests
+        working-directory: generator
+        run: dart test
 
   native-ios:
     needs: gate
