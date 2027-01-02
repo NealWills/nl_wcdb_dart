@@ -39,6 +39,9 @@ public class NlWcdbPlugin: NSObject, FlutterPlugin {
           reply = nil
         case "query":
           reply = try self.query(arguments)
+        case "insertMany":
+          try self.insertMany(arguments)
+          reply = nil
         case "repair":
           try self.repair(arguments)
           reply = nil
@@ -104,7 +107,8 @@ public class NlWcdbPlugin: NSObject, FlutterPlugin {
         WCDBHandleStatementClearBindings(statement)
       }
     }
-    try prepare(statement, sql: sql, values: values)
+    try prepare(statement, sql: sql)
+    try bind(statement, values: values)
     try stepToCompletion(statement)
   }
 
@@ -122,7 +126,8 @@ public class NlWcdbPlugin: NSObject, FlutterPlugin {
         WCDBHandleStatementClearBindings(statement)
       }
     }
-    try prepare(statement, sql: sql, values: values)
+    try prepare(statement, sql: sql)
+    try bind(statement, values: values)
     let columnCount = WCDBHandleStatementGetColumnCount(statement)
     var columnNames: [String] = []
     for index in 0..<columnCount {
@@ -143,6 +148,47 @@ public class NlWcdbPlugin: NSObject, FlutterPlugin {
       throw statementError(statement)
     }
     return rows
+  }
+
+  private func insertMany(_ arguments: [String: Any]) throws {
+    let database = try self.database(arguments)
+    guard let table = arguments["table"] as? String,
+      let columns = arguments["columns"] as? [String],
+      let rows = arguments["rows"] as? [[Any]]
+    else {
+      throw WcdbFailure(message: "insertMany requires table, columns and rows")
+    }
+    if rows.isEmpty {
+      return
+    }
+    guard !columns.isEmpty, rows.allSatisfy({ $0.count == columns.count }) else {
+      throw WcdbFailure(
+        message: "insertMany row width must match the column count")
+    }
+    let columnList = columns.joined(separator: ", ")
+    let placeholders = [String](repeating: "?", count: columns.count)
+      .joined(separator: ", ")
+    let sql = "INSERT INTO \(table) (\(columnList)) VALUES (\(placeholders))"
+    // run(transaction:) joins an already-open transaction on this handle,
+    // so a batch inside a Dart-side transaction is not double-begun.
+    try database.run(transaction: { handle in
+      let statement = handle.getRawStatement()
+      defer {
+        // WCDB asserts isPrepared() in reset/clearBindings; a failed prepare
+        // must not reach them.
+        if WCDBHandleStatementCheckPrepared(statement) {
+          WCDBHandleStatementReset(statement)
+          WCDBHandleStatementClearBindings(statement)
+        }
+      }
+      try self.prepare(statement, sql: sql)
+      for row in rows {
+        try self.bind(statement, values: row)
+        try self.stepToCompletion(statement)
+        WCDBHandleStatementReset(statement)
+        WCDBHandleStatementClearBindings(statement)
+      }
+    })
   }
 
   private func repair(_ arguments: [String: Any]) throws {
@@ -166,12 +212,13 @@ public class NlWcdbPlugin: NSObject, FlutterPlugin {
     }
   }
 
-  private func prepare(
-    _ statement: CPPHandleStatement, sql: String, values: [Any]
-  ) throws {
+  private func prepare(_ statement: CPPHandleStatement, sql: String) throws {
     guard WCDBHandleStatementPrepareSQL(statement, sql) else {
       throw statementError(statement)
     }
+  }
+
+  private func bind(_ statement: CPPHandleStatement, values: [Any]) throws {
     for (offset, value) in values.enumerated() {
       let index = Int32(offset + 1)
       switch value {
