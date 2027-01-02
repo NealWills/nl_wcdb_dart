@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:nl_wcdb_dart/nl_wcdb_dart.dart';
+import 'package:nl_wcdb_dart_example/model_demo.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -103,11 +104,24 @@ void main() {
     await db.execute('CREATE TABLE t (a INTEGER)');
     await db.execute('INSERT INTO t VALUES (?)', <Object?>[1]);
 
-    await db.repair();
-    expect((await db.query('SELECT * FROM t')).single['a'], 1);
+    if (Platform.isIOS) {
+      await db.repair();
+      expect((await db.query('SELECT * FROM t')).single['a'], 1);
 
-    await db.backup();
-    expect(File('$path-first.material').existsSync(), isTrue);
+      await db.backup();
+      expect(File('$path-first.material').existsSync(), isTrue);
+    } else {
+      final Matcher unsupported = throwsA(
+        isA<PlatformException>().having(
+          (PlatformException e) => e.code,
+          'code',
+          'unsupported',
+        ),
+      );
+      await expectLater(db.repair(), unsupported);
+      await expectLater(db.backup(), unsupported);
+      expect((await db.query('SELECT * FROM t')).single['a'], 1);
+    }
 
     await db.close();
     dir.deleteSync(recursive: true);
@@ -208,6 +222,193 @@ void main() {
 
     await db.insert(NlWinqInsert('t', <String, Object?>{'id': 1, 'name': 'ok'}));
     expect((await db.query('SELECT * FROM t')).length, 1);
+
+    await db.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  testWidgets('batch insert round trip, rollback and transaction nesting', (
+    WidgetTester tester,
+  ) async {
+    final Directory dir = Directory.systemTemp.createTempSync('nl_wcdb_batch');
+    final String path = '${dir.path}/batch.db';
+    final Uint8List blob = Uint8List.fromList(<int>[9, 8, 7]);
+
+    final NlWcdbDatabase db = await NlWcdb.open(path);
+    await db.execute(
+      'CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, data BLOB)',
+    );
+
+    final List<Map<String, Object?>> batch = <Map<String, Object?>>[
+      for (int i = 1; i <= 2000; i++)
+        <String, Object?>{
+          'id': i,
+          'name': i.isEven ? null : 'row$i',
+          'data': i == 1 ? blob : null,
+        },
+    ];
+    await db.insertMany('t', batch);
+    expect((await db.query('SELECT COUNT(*) AS c FROM t')).single['c'], 2000);
+    final Map<String, Object?> first =
+        (await db.query('SELECT * FROM t WHERE id = 1')).single;
+    expect(first['data'], blob);
+    expect(first['name'], 'row1');
+    expect(
+      (await db.query('SELECT * FROM t WHERE id = 2')).single['name'],
+      isNull,
+    );
+
+    await db.insertMany('t', <Map<String, Object?>>[]);
+    expect((await db.query('SELECT COUNT(*) AS c FROM t')).single['c'], 2000);
+
+    await expectLater(
+      db.insertMany('t', <Map<String, Object?>>[
+        <String, Object?>{'id': 5000, 'name': 'ok'},
+        <String, Object?>{'id': 5000, 'name': 'duplicate'},
+      ]),
+      throwsA(isA<PlatformException>()),
+    );
+    expect((await db.query('SELECT COUNT(*) AS c FROM t')).single['c'], 2000);
+
+    await expectLater(
+      db.insertMany('t', <Map<String, Object?>>[
+        <String, Object?>{'id': null, 'name': 'x'},
+      ]),
+      throwsA(
+        isA<PlatformException>().having(
+          (PlatformException e) => e.code,
+          'code',
+          'null_primary_key',
+        ),
+      ),
+    );
+
+    await db.runInTransaction<void>(() async {
+      await db.insertMany('t', <Map<String, Object?>>[
+        <String, Object?>{'id': 3000, 'name': 'nested'},
+      ]);
+    });
+    expect((await db.query('SELECT COUNT(*) AS c FROM t')).single['c'], 2001);
+
+    try {
+      await db.runInTransaction<void>(() async {
+        await db.insertMany('t', <Map<String, Object?>>[
+          <String, Object?>{'id': 4000, 'name': 'rolled-back'},
+        ]);
+        throw StateError('deliberate failure');
+      });
+      fail('transaction should rethrow');
+    } on StateError {
+      // expected
+    }
+    expect((await db.query('SELECT COUNT(*) AS c FROM t')).single['c'], 2001);
+
+    await db.close();
+    dir.deleteSync(recursive: true);
+  });
+
+  testWidgets('generated model ORM with composite key, cascade and typed queries', (
+    WidgetTester tester,
+  ) async {
+    NlWcdbModels.register(const TrackModelDefinition());
+    NlWcdbModels.register(const SampleModelDefinition());
+
+    final Directory dir = Directory.systemTemp.createTempSync('nl_wcdb_model');
+    final String path = '${dir.path}/model.db';
+    final NlWcdbDatabase db = await NlWcdb.open(path);
+    await db.execute('PRAGMA foreign_keys = ON');
+
+    await db.createTableOf<TrackModel>();
+    await db.createTableOf<SampleModel>();
+    final List<Map<String, Object?>> indexes = await db.query(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'track'",
+    );
+    expect(
+      indexes.map((Map<String, Object?> row) => row['name']),
+      contains('idx_track_seq'),
+    );
+
+    final DateTime moment = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+    final TrackModel track = TrackModel()
+      ..seq = 1
+      ..kind = 2
+      ..width = 3.5
+      ..startedAt = moment;
+    await db.insertModel(track);
+    final TrackModel stored =
+        (await db.objects<TrackModel>(where: TrackModelProps.seq.equals(1))).single;
+    expect(stored.id, greaterThan(0));
+    expect(stored.startedAt, moment);
+    expect(stored.endedAt, isNull);
+    expect(stored.width, 3.5);
+
+    const int sampleCount = 50000;
+    final List<SampleModel> samples = <SampleModel>[
+      for (int i = 0; i < sampleCount; i++)
+        SampleModel()
+          ..trackId = stored.id
+          ..seq = i
+          ..x = i.toDouble()
+          ..y = (i * 2).toDouble()
+          ..w = i.isEven ? null : 0.5,
+    ];
+    await db.insertAll(samples);
+    expect(
+      (await db.query('SELECT COUNT(*) AS c FROM sample')).single['c'],
+      sampleCount,
+    );
+
+    final List<SampleModel> loaded = await db.objects<SampleModel>(
+      where: SampleModelProps.trackId.equals(stored.id),
+      orderBy: <NlWcdbOrder>[SampleModelProps.seq.asc()],
+    );
+    expect(loaded.length, sampleCount);
+    expect(loaded.first.seq, 0);
+    expect(loaded.last.seq, sampleCount - 1);
+    expect(loaded[0].w, isNull);
+    expect(loaded[1].w, 0.5);
+    expect(loaded[123].x, 123.0);
+
+    final List<SampleModel> filtered = await db.objects<SampleModel>(
+      where: SampleModelProps.seq.greaterThanOrEqual(10) &
+          SampleModelProps.seq.lessThan(20) &
+          SampleModelProps.w.isNull(),
+      orderBy: <NlWcdbOrder>[SampleModelProps.seq.asc()],
+    );
+    expect(
+      filtered.map((SampleModel s) => s.seq).toList(),
+      <int>[10, 12, 14, 16, 18],
+    );
+
+    final List<TrackModel> dated = await db.objects<TrackModel>(
+      where: TrackModelProps.startedAt.equals(moment),
+    );
+    expect(dated.single.id, stored.id);
+
+    final SampleModel update = loaded[5]..w = 9.25;
+    await db.updateModel(
+      update,
+      where: SampleModelProps.trackId.equals(stored.id) &
+          SampleModelProps.seq.equals(5),
+    );
+    final SampleModel updated = (await db.objects<SampleModel>(
+      where: SampleModelProps.seq.equals(5),
+    ))
+        .single;
+    expect(updated.w, 9.25);
+
+    await db.deleteModel<SampleModel>(
+      where: SampleModelProps.seq.greaterThanOrEqual(sampleCount - 100),
+    );
+    expect(
+      (await db.query('SELECT COUNT(*) AS c FROM sample')).single['c'],
+      sampleCount - 100,
+    );
+
+    await db.deleteModel<TrackModel>(
+      where: TrackModelProps.id.equals(stored.id),
+    );
+    expect(await db.query('SELECT * FROM sample'), isEmpty);
 
     await db.close();
     dir.deleteSync(recursive: true);
