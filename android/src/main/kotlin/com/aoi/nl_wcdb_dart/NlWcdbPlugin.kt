@@ -39,6 +39,10 @@ class NlWcdbPlugin :
                             null
                         }
                         "query" -> query(call)
+                        "insertMany" -> {
+                            insertMany(call)
+                            null
+                        }
                         "repair" -> throw UnsupportedError("repair is not supported on Android")
                         "backup" -> throw UnsupportedError("backup is not supported on Android")
                         "close" -> {
@@ -104,6 +108,37 @@ class NlWcdbPlugin :
             }
         }
         return rows
+    }
+
+    private fun insertMany(call: MethodCall) {
+        val db = database(call)
+        val table =
+            requireNotNull(call.argument<String>("table")) { "insertMany requires a string table" }
+        val columns =
+            requireNotNull(call.argument<List<String>>("columns")) { "insertMany requires columns" }
+        val rows = call.argument<List<List<Any?>>>("rows") ?: emptyList()
+        if (rows.isEmpty()) return
+        require(columns.isNotEmpty() && rows.all { it.size == columns.size }) {
+            "insertMany row width must match the column count"
+        }
+        val placeholders = columns.joinToString(", ") { "?" }
+        val sql = "INSERT INTO $table (${columns.joinToString(", ")}) VALUES ($placeholders)"
+        // A Dart-side BEGIN is invisible to the compat transaction stack;
+        // inTransaction() reflects the actual sqlite state, so join it instead.
+        val ownsTransaction = !db.inTransaction()
+        if (ownsTransaction) db.beginTransaction()
+        try {
+            db.compileStatement(sql).use { statement ->
+                for (row in rows) {
+                    statement.bindAllArgs(row.toTypedArray())
+                    statement.executeInsert()
+                    statement.clearBindings()
+                }
+            }
+            if (ownsTransaction) db.setTransactionSuccessful()
+        } finally {
+            if (ownsTransaction) db.endTransaction()
+        }
     }
 
     private fun columnValue(
