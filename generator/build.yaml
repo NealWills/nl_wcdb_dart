@@ -1,0 +1,7 @@
+builders:
+  nl_wcdb_model:
+    import: "package:nl_wcdb_dart_generator/builder.dart"
+    builder_factories: ["nlWcdbModelBuilder"]
+    build_extensions: {".dart": [".nlwcdb.dart"]}
+    auto_apply: dependents
+    build_to: source
